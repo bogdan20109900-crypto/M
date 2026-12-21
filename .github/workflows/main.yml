@@ -1,0 +1,32 @@
+name: Android
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install
+      - run: cp node_modules/three/build/three.min.js www/
+      - run: npx cap add android
+      - name: Icons and version
+        run: |
+          RES=android/app/src/main/res
+          cp -r resources/res/. $RES/
+          find $RES -name splash.png -exec cp resources/splash.png {} \;
+          sed -i "s/versionCode 1/versionCode $GITHUB_RUN_NUMBER/" android/app/build.gradle
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - run: mkdir out && cp android/app/build/outputs/apk/debug/app-debug.apk out/test.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: morskyi-bii
+          path: out/
