@@ -1,0 +1,42 @@
+name: Windows
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  exe:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Build EXE
+        run: |
+          mkdir -p desktop/build
+          cp -r www desktop/app
+          if [ -f store/icon-512.png ]; then cp store/icon-512.png desktop/build/icon.png; fi
+          cd desktop
+          cat > main.js <<'EOF'
+          const {app,BrowserWindow}=require('electron');
+          app.whenReady().then(()=>new BrowserWindow({width:1280,height:800,autoHideMenuBar:true,backgroundColor:'#0a1a30'}).loadFile('app/index.html'));
+          app.on('window-all-closed',()=>app.quit());
+          EOF
+          cat > package.json <<'EOF'
+          {"name":"morskyi-bii","version":"1.0.0","main":"main.js",
+           "build":{"appId":"com.morskyibii.game3d","productName":"MorskyiBii",
+           "files":["main.js","app/**"],"artifactName":"MorskyiBii.${ext}",
+           "win":{"target":["portable","zip"]}}}
+          EOF
+          npm install -D electron electron-builder three@0.128.0
+          cp node_modules/three/build/three.min.js app/
+          npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows
+          path: |
+            desktop/dist/MorskyiBii.exe
+            desktop/dist/MorskyiBii.zip
